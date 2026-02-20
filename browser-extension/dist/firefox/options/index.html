@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SchichtID — Settings</title>
+  <style>
+    :root {
+      --bg:#0f0f1a; --surface:#1a1a2e; --surface2:#252540;
+      --primary:#6366f1; --primary2:#818cf8;
+      --success:#22c55e; --danger:#ef4444; --warn:#f59e0b;
+      --text:#e2e8f0; --muted:#94a3b8; --border:#2d3748; --radius:10px;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:14px; min-height:100vh; }
+    .layout { display:flex; min-height:100vh; }
+    .sidebar { width:220px; background:var(--surface); border-right:1px solid var(--border); padding:20px 0; flex-shrink:0; }
+    .sidebar-logo { display:flex; align-items:center; gap:10px; padding:0 18px 20px; border-bottom:1px solid var(--border); margin-bottom:12px; }
+    .sidebar-logo svg { flex-shrink:0; }
+    .sidebar-logo span { font-weight:700; font-size:15px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:9px 18px; cursor:pointer; color:var(--muted); border-left:3px solid transparent; transition:all 0.15s; font-size:13px; }
+    .nav-item:hover { color:var(--text); background:rgba(99,102,241,0.08); }
+    .nav-item.active { color:var(--primary2); border-left-color:var(--primary); background:rgba(99,102,241,0.1); }
+    .nav-section { font-size:10px; font-weight:700; letter-spacing:0.08em; color:var(--muted); padding:14px 18px 4px; text-transform:uppercase; }
+    .content { flex:1; padding:32px 40px; max-width:760px; }
+    .page { display:none; } .page.active { display:block; }
+    h1 { font-size:22px; margin-bottom:6px; }
+    .subtitle { color:var(--muted); margin-bottom:28px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; }
+    .card-title { font-weight:600; font-size:15px; margin-bottom:4px; }
+    .card-desc { color:var(--muted); font-size:12px; margin-bottom:16px; }
+    label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:5px; }
+    input[type=text], input[type=password], input[type=url], input[type=number], select {
+      width:100%; padding:9px 13px; background:var(--surface2); border:1px solid var(--border);
+      border-radius:8px; color:var(--text); font-size:13px; outline:none; margin-bottom:12px;
+    }
+    input:focus, select:focus { border-color:var(--primary); }
+    .toggle-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; }
+    .toggle-row label { margin:0; color:var(--text); font-size:13px; font-weight:500; }
+    .toggle { position:relative; width:38px; height:22px; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .slider { position:absolute; inset:0; background:var(--border); border-radius:11px; cursor:pointer; transition:0.2s; }
+    .slider:before { content:''; position:absolute; width:16px; height:16px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.2s; }
+    input:checked + .slider { background:var(--primary); }
+    input:checked + .slider:before { transform:translateX(16px); }
+    .btn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:8px; font-size:13px; font-weight:600; border:none; cursor:pointer; transition:all 0.15s; }
+    .btn-primary { background:var(--primary); color:white; }
+    .btn-primary:hover { background:var(--primary2); }
+    .btn-outline { background:none; color:var(--muted); border:1px solid var(--border); }
+    .btn-outline:hover { border-color:var(--primary); color:var(--primary2); }
+    .btn-danger { background:rgba(239,68,68,0.12); color:var(--danger); border:1px solid rgba(239,68,68,0.3); }
+    .btn-danger:hover { background:var(--danger); color:white; }
+    .alert { padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:12px; display:none; }
+    .alert-success { background:rgba(34,197,94,0.12); color:var(--success); border:1px solid rgba(34,197,94,0.3); }
+    .alert-error   { background:rgba(239,68,68,0.12); color:var(--danger);  border:1px solid rgba(239,68,68,0.3); }
+    .account-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
+    .account-row:last-child { border-bottom:none; }
+    .account-info { flex:1; }
+    .account-info strong { display:block; font-size:13px; }
+    .account-info span { color:var(--muted); font-size:11px; }
+    .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:11px; font-weight:600; background:rgba(99,102,241,0.18); color:var(--primary2); }
+    .import-area { border:2px dashed var(--border); border-radius:8px; padding:24px; text-align:center; cursor:pointer; color:var(--muted); transition:border-color 0.2s; }
+    .import-area:hover { border-color:var(--primary); color:var(--text); }
+    #add-account-manual { margin-top:12px; display:none; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#6366f1"/><circle cx="16" cy="11" r="5" fill="white"/><path d="M6 28c0-5.5 4.5-10 10-10s10 4.5 10 10" fill="white" opacity="0.9"/></svg>
+      <span>SchichtID</span>
+    </div>
+    <div class="nav-section">General</div>
+    <div class="nav-item active" data-page="server">Server</div>
+    <div class="nav-item" data-page="security">Security</div>
+    <div class="nav-section">Authenticator</div>
+    <div class="nav-item" data-page="accounts">TOTP Accounts</div>
+    <div class="nav-item" data-page="import">Import / Export</div>
+    <div class="nav-section">Behaviour</div>
+    <div class="nav-item" data-page="autofill">Autofill</div>
+    <div class="nav-section">About</div>
+    <div class="nav-item" data-page="about">About</div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="content">
+
+    <!-- SERVER -->
+    <div class="page active" id="page-server">
+      <h1>Server Settings</h1>
+      <p class="subtitle">Connect SchichtID Authenticator to your self-hosted instance.</p>
+      <div class="card">
+        <div class="card-title">Auth Service URL</div>
+        <div class="card-desc">The base URL of your <code>auth_service</code> (default port 18081).</div>
+        <label>Server URL</label>
+        <input type="url" id="server-url" placeholder="http://localhost:18081">
+        <div class="alert alert-success" id="server-ok">Connected successfully</div>
+        <div class="alert alert-error" id="server-err">Cannot reach server</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline" id="test-connection-btn">Test Connection</button>
+          <button class="btn btn-primary" id="save-server-btn">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECURITY -->
+    <div class="page" id="page-security">
+      <h1>Security</h1>
+      <p class="subtitle">Vault encryption and access control settings.</p>
+      <div class="card">
+        <div class="card-title">Vault PIN</div>
+        <div class="card-desc">Protect your TOTP accounts with a PIN. Required on browser start.</div>
+        <label>New PIN (4–8 digits)</label>
+        <input type="password" id="new-pin" maxlength="8" placeholder="••••">
+        <label>Confirm PIN</label>
+        <input type="password" id="confirm-pin" maxlength="8" placeholder="••••">
+        <div class="alert alert-success" id="pin-ok">PIN updated</div>
+        <div class="alert alert-error" id="pin-err">PINs do not match</div>
+        <button class="btn btn-primary" id="save-pin-btn">Set PIN</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Danger Zone</div>
+        <div class="card-desc">Permanently delete all extension data (accounts, config, vault).</div>
+        <button class="btn btn-danger" id="reset-vault-btn">Reset Vault</button>
+      </div>
+    </div>
+
+    <!-- TOTP ACCOUNTS -->
+    <div class="page" id="page-accounts">
+      <h1>TOTP Accounts</h1>
+      <p class="subtitle">Manage authenticator accounts stored in the encrypted vault.</p>
+      <div class="card">
+        <div class="card-title">Add Account</div>
+        <div class="import-area" id="paste-uri-area">
+          Paste an <code>otpauth://</code> URI here, or enter manually below
+        </div>
+        <div id="add-account-manual">
+          <label>Issuer / Service</label>
+          <input type="text" id="acc-issuer" placeholder="Google, GitHub, etc.">
+          <label>Account Label</label>
+          <input type="text" id="acc-label" placeholder="you@example.com">
+          <label>Secret (Base32)</label>
+          <input type="text" id="acc-secret" placeholder="JBSWY3DPEHPK3PXP">
+          <label>Period (seconds)</label>
+          <input type="number" id="acc-period" value="30" min="15" max="60">
+          <label>Digits</label>
+          <select id="acc-digits"><option value="6">6</option><option value="7">7</option><option value="8">8</option></select>
+          <div class="alert alert-error" id="acc-err"></div>
+          <button class="btn btn-primary" id="add-acc-btn">Add Account</button>
+          <button class="btn btn-outline" id="cancel-acc-btn" style="margin-left:8px">Cancel</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Your Accounts</div>
+        <div id="accounts-list"><div style="color:var(--muted);font-size:13px">No accounts yet.</div></div>
+      </div>
+    </div>
+
+    <!-- IMPORT / EXPORT -->
+    <div class="page" id="page-import">
+      <h1>Import / Export</h1>
+      <p class="subtitle">Back up or restore your encrypted vault.</p>
+      <div class="card">
+        <div class="card-title">Export</div>
+        <div class="card-desc">Downloads an AES-256-GCM encrypted JSON backup. Keep it safe.</div>
+        <button class="btn btn-outline" id="export-btn">Download Encrypted Backup</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Import</div>
+        <div class="card-desc">Restore from a SchichtID encrypted backup file.</div>
+        <input type="file" id="import-file" accept=".json" style="color:var(--text);margin-bottom:10px">
+        <button class="btn btn-primary" id="import-btn">Import Backup</button>
+      </div>
+    </div>
+
+    <!-- AUTOFILL -->
+    <div class="page" id="page-autofill">
+      <h1>Autofill Settings</h1>
+      <p class="subtitle">Control how SchichtID interacts with login forms.</p>
+      <div class="card">
+        <div class="toggle-row"><label>Enable form autofill</label><label class="toggle"><input type="checkbox" id="autofill-enabled" checked><span class="slider"></span></label></div>
+        <div class="toggle-row"><label>Auto-submit OTP forms</label><label class="toggle"><input type="checkbox" id="autosubmit-otp"><span class="slider"></span></label></div>
+        <div class="toggle-row"><label>Show badge on email fields</label><label class="toggle"><input type="checkbox" id="show-badge" checked><span class="slider"></span></label></div>
+        <div class="toggle-row"><label>Show badge on OTP fields</label><label class="toggle"><input type="checkbox" id="show-otp-badge" checked><span class="slider"></span></label></div>
+        <button class="btn btn-primary" id="save-autofill-btn" style="margin-top:10px">Save</button>
+      </div>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="page" id="page-about">
+      <h1>SchichtID Authenticator</h1>
+      <p class="subtitle">Browser extension for passwordless authentication.</p>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+          <svg width="48" height="48" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#6366f1"/><circle cx="16" cy="11" r="5" fill="white"/><path d="M6 28c0-5.5 4.5-10 10-10s10 4.5 10 10" fill="white" opacity="0.9"/></svg>
+          <div><div style="font-weight:700;font-size:16px">SchichtID Authenticator</div><div style="color:var(--muted);font-size:12px">Version 1.0.0 — MIT License</div></div>
+        </div>
+        <p style="color:var(--muted);font-size:13px;line-height:1.6">Self-hosted, encrypted TOTP authenticator and session manager for SchichtID identity platform. TOTP codes are generated locally using the Web Crypto API — no data ever leaves your browser.</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+<script src="options.js"></script>
+</body>
+</html>

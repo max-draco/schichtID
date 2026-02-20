@@ -7,6 +7,8 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker)](docker-compose.yml)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql)](https://www.postgresql.org/)
+[![Extension](https://img.shields.io/badge/browser-Chrome%20%7C%20Firefox%20%7C%20Edge-orange)](browser-extension/)
+[![Mobile](https://img.shields.io/badge/mobile-iOS%20%7C%20Android-blue)](authenticator-app/)
 
 SchichtID is a self-hosted, microservices-based identity platform written in C++17. It provides passwordless OTP authentication, OAuth 2.0 / OIDC provider capabilities, social login (10+ providers), TOTP MFA, signing key management, a hosted login UI, and a powerful interactive CLI — all without external auth SaaS dependencies.
 
@@ -1112,6 +1114,205 @@ ctest --test-dir build -V
 ## License
 
 MIT License — see [LICENSE](LICENSE) for details.
+
+---
+
+---
+
+## Browser Extension
+
+SchichtID ships a first-party browser extension that turns any browser into a full authentication companion. One codebase supports **Chrome**, **Edge**, and **Firefox**.
+
+```
+browser-extension/
+├── src/
+│   ├── manifest.chrome.json      # Chrome / Edge (Manifest V3)
+│   ├── manifest.firefox.json     # Firefox (Manifest V2)
+│   ├── background/
+│   │   └── service_worker.js     # Session check, badge, context menu, message bus
+│   ├── content/
+│   │   └── autofill.js           # Form detection, badge injection, OTP autofill
+│   ├── popup/
+│   │   ├── index.html            # Dark-mode popup UI
+│   │   └── popup.js              # Codes | Session | Quick OTP tabs
+│   ├── options/
+│   │   ├── index.html            # Full settings page
+│   │   └── options.js            # Server config, PIN, account management
+│   └── lib/
+│       ├── totp.js               # RFC 6238 via Web Crypto API (no dependencies)
+│       ├── storage.js            # AES-256-GCM encrypted chrome.storage.local
+│       └── api.js                # SchichtID HTTP client
+└── build.js                      # Builds Chrome + Firefox distributions
+```
+
+### Extension Features
+
+| Feature | Description |
+|---------|-------------|
+| **Live badge** | Green dot = signed in, red = server error, grey = offline |
+| **TOTP codes** | All accounts with animated countdown rings in popup |
+| **Smart autofill** | Detects email + OTP fields on any page, injects click-to-fill badge |
+| **Quick OTP tab** | Send/verify OTP to yourself without leaving the current tab |
+| **Session manager** | View current user, refresh or revoke session from popup |
+| **Keyboard shortcut** | `Ctrl+Shift+L` to autofill credentials on active tab |
+| **Context menu** | Right-click → "Sign in with SchichtID" or "Fill OTP code" |
+| **Encrypted vault** | PBKDF2 (100k iterations) + AES-256-GCM, PIN-protected |
+| **Import/export** | Encrypted JSON backup/restore |
+
+### Install — Chrome / Edge
+
+```bash
+cd browser-extension
+npm install
+npm run build:chrome
+
+# Chrome: Settings → Extensions → Load unpacked → select dist/chrome/
+# Edge:   edge://extensions/ → Load unpacked → select dist/chrome/
+```
+
+### Install — Firefox
+
+```bash
+npm run build:firefox
+
+# Firefox: about:debugging → This Firefox → Load Temporary Add-on → select dist/firefox/manifest.json
+# Firefox Add-ons (permanent): Submit dist/firefox/ zip to addons.mozilla.org
+```
+
+### Build for Distribution
+
+```bash
+# Build and zip both targets for store submission
+npm run package:chrome   # → releases/schichtid-chrome-v1.0.0.zip
+npm run package:firefox  # → releases/schichtid-firefox-v1.0.0.zip
+```
+
+### Extension Architecture
+
+```
+                   Popup (popup.js)
+                        │
+            ┌───────────┴───────────┐
+            │   Background SW       │  ← Session keeper, badge, message bus
+            │   (service_worker.js) │
+            └───────────┬───────────┘
+                        │ chrome.runtime.sendMessage
+            ┌───────────┴───────────┐
+            │   Content Script      │  ← Form detection, autofill, toasts
+            │   (autofill.js)       │
+            └───────────────────────┘
+
+   Storage: chrome.storage.local (AES-256-GCM encrypted blobs)
+   Crypto:  Web Crypto API (PBKDF2 key derivation, AES-GCM encrypt/decrypt)
+   TOTP:    RFC 6238 via Web Crypto HMAC-SHA1 (100% offline)
+```
+
+---
+
+## Mobile Authenticator App
+
+SchichtID includes a full-featured **offline-first React Native authenticator** (iOS + Android) built with Expo. TOTP codes are generated entirely on-device — no network required.
+
+```
+authenticator-app/
+├── app/
+│   ├── _layout.tsx           # Root layout — biometric gate, auto-lock
+│   ├── unlock.tsx            # PIN + biometric unlock screen
+│   └── (tabs)/
+│       ├── index.tsx         # TOTP codes + animated countdown rings
+│       ├── scan.tsx          # QR code scanner + manual entry
+│       └── settings.tsx      # Server URL, security, appearance
+├── lib/
+│   ├── totp.ts               # RFC 6238 TOTP (pure TypeScript, offline)
+│   ├── storage.ts            # AES-256-CBC vault via expo-secure-store
+│   └── api.ts                # SchichtID HTTP client (online features)
+└── package.json
+```
+
+### App Features
+
+| Feature | Description |
+|---------|-------------|
+| **100% offline TOTP** | Codes generated locally using RFC 6238 + CryptoJS. Works in airplane mode. |
+| **Animated countdown rings** | SVG arc ring per account, turns orange at 10s, red at 5s |
+| **Biometric unlock** | Face ID (iOS) / fingerprint (Android) via `expo-local-authentication` |
+| **Encrypted vault** | AES-256-CBC + PBKDF2 key stored in iOS Keychain / Android Keystore |
+| **PIN fallback** | Up to 6-digit PIN, locked after 5 wrong attempts |
+| **Auto-lock** | Vault locks when app backgrounds (configurable delay: 1/5/15/30 min) |
+| **QR code scanner** | Scan any `otpauth://totp/` QR from any service (Google Auth, GitHub, etc.) |
+| **Manual entry** | Add accounts by typing secret, issuer, digits, period |
+| **Colored avatars** | Deterministic per-issuer color, no icon downloads |
+| **Haptic feedback** | Tap feedback on copy, success, error |
+| **Import/export** | AES-encrypted JSON backup (separate export PIN) |
+| **Push notifications** | SchichtID can push OTP codes via `expo-notifications` (when online) |
+| **Dark theme** | Dark-first UI (#0f0f1a base), system theme support |
+
+### Setup & Build
+
+```bash
+cd authenticator-app
+npm install
+
+# Development (requires Expo Go app on device)
+npx expo start
+
+# Run on specific platform
+npx expo start --ios
+npx expo start --android
+
+# Production builds (requires EAS CLI)
+npm install -g eas-cli
+eas login
+eas build --platform ios      # → .ipa for App Store
+eas build --platform android  # → .aab for Google Play
+eas build --platform all      # → both simultaneously
+
+# Submit to stores
+eas submit --platform ios
+eas submit --platform android
+```
+
+### Security Model
+
+```
+Device (offline)
+  ├── TOTP generation: CryptoJS HMAC-SHA1 → RFC 6238 truncation
+  ├── Vault key:       PBKDF2(PIN, deviceSalt, 100k rounds, SHA-256)
+  ├── Key storage:     expo-secure-store (iOS Keychain / Android Keystore)
+  ├── Biometric gate:  OS-level (Face ID / Biometry) on key retrieval
+  └── Account data:    AES-256-CBC encrypted blob in Keychain
+
+Network (when online)
+  ├── Send/verify OTP:  auth_service /v1/auth/challenge + /verify
+  ├── Session refresh:  auth_service /v1/auth/refresh
+  └── Push delivery:    expo-notifications ← mail_service webhook
+```
+
+### Adding a TOTP Account
+
+1. Open the **Scan** tab
+2. Point the camera at any `otpauth://` QR code (from Google Authenticator setup, GitHub, Discord, etc.)
+3. Confirm the account details → tap **Add Account**
+4. The account appears immediately in the **Codes** tab
+
+Or tap **Enter code manually** and type the Base32 secret.
+
+### Account Compatibility
+
+The app is fully compatible with any service that uses TOTP (RFC 6238):
+
+| Service | Works |
+|---------|-------|
+| Google | ✅ |
+| GitHub | ✅ |
+| Discord | ✅ |
+| Microsoft | ✅ |
+| Twitter/X | ✅ |
+| Facebook | ✅ |
+| Cloudflare | ✅ |
+| AWS IAM | ✅ |
+| SchichtID (self-hosted) | ✅ |
+| Any standard TOTP | ✅ |
 
 ---
 
