@@ -1,0 +1,72 @@
+services:
+  schichtid-auth:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: schichtid-auth
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-auth"]
+    ports:
+      - "127.0.0.1:18081:18081"
+    restart: unless-stopped
+
+  schichtid-identity:
+    image: schichtid-auth:latest
+    container_name: schichtid-identity
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-identity"]
+    ports:
+      - "127.0.0.1:18082:18082"
+    restart: unless-stopped
+
+  schichtid-totp:
+    image: schichtid-auth:latest
+    container_name: schichtid-totp
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-totp"]
+    ports:
+      - "127.0.0.1:18083:18083"
+    restart: unless-stopped
+
+  schichtid-oauth:
+    image: schichtid-auth:latest
+    container_name: schichtid-oauth
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-oauth"]
+    ports:
+      - "127.0.0.1:18084:18084"
+    restart: unless-stopped
+
+  schichtid-keys:
+    image: schichtid-auth:latest
+    container_name: schichtid-keys
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-keys"]
+    ports:
+      - "127.0.0.1:18085:18085"
+    restart: unless-stopped
+
+  schichtid-audit:
+    image: schichtid-auth:latest
+    container_name: schichtid-audit
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-audit"]
+    ports:
+      - "127.0.0.1:18086:18086"
+    restart: unless-stopped
+
+  schichtid-mail:
+    image: schichtid-auth:latest
+    container_name: schichtid-mail
+    env_file:
+      - ../schichtid.prod.env
+    command: ["/opt/schichtid/bin/schichtid-mail"]
+    ports:
+      - "127.0.0.1:18087:18087"
+    restart: unless-stopped

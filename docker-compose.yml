@@ -1,0 +1,264 @@
+services:
+  # ──────────────────────────────────────────────────────────────────────────
+  # PostgreSQL 16 — primary data store
+  # ──────────────────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16
+    container_name: schichtid-db
+    environment:
+      POSTGRES_DB: schichtid
+      POSTGRES_USER: schichtid
+      POSTGRES_PASSWORD: schichtid_pass
+    ports:
+      - "5433:5432"   # external:internal — use 5433 on host to avoid conflicts
+    volumes:
+      - schichtid_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U schichtid -d schichtid"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Migrations — runs SQL files once and exits
+  # ──────────────────────────────────────────────────────────────────────────
+  migrate:
+    image: postgres:16
+    container_name: schichtid-migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: schichtid_pass
+    volumes:
+      - ./sql/init:/migrations:ro
+    command: >
+      bash -lc "
+        set -e
+        echo '[migrate] Running 001_init.sql...';
+        psql -h db -U schichtid -d schichtid -v ON_ERROR_STOP=1 -f /migrations/001_init.sql;
+        echo '[migrate] Running 002_extensions.sql...';
+        psql -h db -U schichtid -d schichtid -v ON_ERROR_STOP=1 -f /migrations/002_extensions.sql 2>/dev/null || true;
+        echo '[migrate] Running 003_social_accounts.sql...';
+        psql -h db -U schichtid -d schichtid -v ON_ERROR_STOP=1 -f /migrations/003_social_accounts.sql;
+        echo '[migrate] All migrations complete.';
+      "
+    restart: "no"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Auth Service — OTP + session + social link (port 18081)
+  # ──────────────────────────────────────────────────────────────────────────
+  auth:
+    build: .
+    container_name: schichtid-auth
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "18081:18081"
+    command: ["/opt/schichtid/bin/auth_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18081/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Identity Service — user profile management (port 18082)
+  # ──────────────────────────────────────────────────────────────────────────
+  identity:
+    build: .
+    container_name: schichtid-identity
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "18082:18082"
+    command: ["/opt/schichtid/bin/identity_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18082/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # TOTP Service — MFA management (port 18083)
+  # ──────────────────────────────────────────────────────────────────────────
+  totp:
+    build: .
+    container_name: schichtid-totp
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "18083:18083"
+    command: ["/opt/schichtid/bin/totp_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18083/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # OAuth Service — OAuth 2.0 + OIDC provider (port 18084)
+  # ──────────────────────────────────────────────────────────────────────────
+  oauth:
+    build: .
+    container_name: schichtid-oauth
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      auth:
+        condition: service_healthy
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "18084:18084"
+    command: ["/opt/schichtid/bin/oauth_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18084/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Keys Service — signing key management + JWKS (port 18085)
+  # ──────────────────────────────────────────────────────────────────────────
+  keys:
+    build: .
+    container_name: schichtid-keys
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "18085:18085"
+    command: ["/opt/schichtid/bin/keys_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18085/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Audit Service — event logging (port 18086)
+  # ──────────────────────────────────────────────────────────────────────────
+  audit:
+    build: .
+    container_name: schichtid-audit
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "18086:18086"
+    command: ["/opt/schichtid/bin/audit_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18086/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Mail Service — SMTP + WhatsApp notifications (port 1888)
+  # ──────────────────────────────────────────────────────────────────────────
+  mail:
+    build: .
+    container_name: schichtid-mail
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_DB_HOST: db
+      SCHICHTID_DB_PORT: "5432"
+    ports:
+      - "1888:1888"
+    command: ["/opt/schichtid/bin/mail_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:1888/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Login Service — Hosted UI + social OAuth flows (port 18088)
+  # ──────────────────────────────────────────────────────────────────────────
+  login:
+    build: .
+    container_name: schichtid-login
+    depends_on:
+      auth:
+        condition: service_healthy
+      oauth:
+        condition: service_healthy
+    env_file:
+      - ./schichtid.prod.env
+    environment:
+      SCHICHTID_AUTH_PORT: "18081"
+      SCHICHTID_OAUTH_PORT: "18084"
+    ports:
+      - "18088:18088"
+    command: ["/opt/schichtid/bin/login_service"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18088/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  schichtid_pgdata:
+
+networks:
+  default:
+    name: schichtid-net
